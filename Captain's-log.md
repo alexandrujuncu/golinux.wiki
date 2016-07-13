@@ -57,3 +57,22 @@ After getting these basic commands (cd, ls, cat, reboot, halt, poweroff) and the
 So far it was fun and I wanted to continue. And I want to track the project on sort of a blog. Will use github's wiki for it.
 
 Writing this while watching Star Trek - Enterprise on Netflix, so I shall call this "Captain's log".
+
+## Moving forward
+
+Next step, implementing the state-of-the-art technology of multiprocessing (well, it was new at some point in the last 30 years). The point is to make init spawn new processes, like a shell for example.
+
+Time to separate init code from gosh, the Go shell. On a normal Linux/Unix system, init process (PID 1) forks login (or perhaps some terminal multiplexers first), which authenticates users and then start a shell. I'll be doing the login part later, for now, just start a new shell process as root.
+
+When dealing with Go, things are slightly different from the start, because even if you have one process (with Go runetime) you end up having several 'lightweight processes' (aka kernel level threads) from the start. So it wasn't a surprise to see in /proc/ several PIDs even if only init was running. It's still PID 1 but there are several kernel threads running part of the same process group. So without intentionally forking something, we are already multiprocessing.
+
+But how does Go fork processes? Not that easy. First off all, we need to understand that Go is not really meant for manual process/thread management. Its goroutines do a combination of user and kernel level threads and take the job of managing threads away from the developer. But when making a shell, we do need to spawn new processes. And usually this is where fork and exec come in.
+The syscall package is a good starting place, but first surprise is that there no fork call. There is syscall.Exec which will just replace the process address space completely and there is syscall.ForkExec. But if I wanted to use syscall directly, I should have used C. The point is to take advantage of Go's standard library. So I went with os.exec's set of commands.
+
+So now I have the possibility of starting new processes with new executables. But still there is only one terminal so init forks gosh but gosh will be the only thing in foreground so init's only job is to wait for gosh to finish. Same thing if we start a new process from the shell: gosh with wait for its only running child.
+
+But what external command? I needed one, as a test. So I wrote the most basics of programs, one that prints a character on screen forever. It's a clone of 'yes' and I called it *da*, which is the Romanian word for 'yes' (also Russian, but I am from Romania).
+
+I don't intend to write a lot of small programs in the true Unix and GNU style. Why? Because Go links everything statically in one binary, so each executable file will be huge even if it does nothing more than printing 'Hello World'. So the approach for shell commands in the near future will be internal ones.
+
+Now I can start external commands/processes in the shell. But what happens when you have a process that doesn't ever end? The shell needs to be able to stop and terminate child processes. And that is one more thing on the TODO list.
