@@ -76,3 +76,19 @@ But what external command? I needed one, as a test. So I wrote the most basics o
 I don't intend to write a lot of small programs in the true Unix and GNU style. Why? Because Go links everything statically in one binary, so each executable file will be huge even if it does nothing more than printing 'Hello World'. So the approach for shell commands in the near future will be internal ones.
 
 Now I can start external commands/processes in the shell. But what happens when you have a process that doesn't ever end? The shell needs to be able to stop and terminate child processes. And that is one more thing on the TODO list.
+
+
+## Going multiuser
+
+So far everything has been done as root, and we know that most things on a system do NOT run as root. Therefore the next obvious step is to implement a login mechanism. I still don't have pseudo terminal support so only one user can login at a time, but I want to have several users that can login.
+Keeping with the idea that I want to have a few executables as possible on the system, the login functionality will be part of init.
+
+On a Linux/Unix system, basic password management is done with the /etc/passwd file, so the task was to basically parse the contents of that file and act based on them. I used the standard format. I expected more of an issue with the forking a new processes (the shell) and also switching the current uid/gid. But go made it easy after reading the answer here: http://grokbase.com/t/gg/golang-nuts/153v50e5nz/go-nuts-trouble-running-exec-command-as-a-different-unix-user
+
+Init now loops through offering a prompt (rather thank just forking a root shell). My first problem as reading from stdin a passord (so without printing the characters). This looks to be a bigger problem than expected (some details here: http://stackoverflow.com/questions/2137357/getpasswd-functionality-in-go) and the solutions involve using some 3rd party code that I don't want to use, or write something myself. Since it's not something that is a stopper, I decided to just have passwords in plain view for now (still doing this to play around with Go, not make something for real life). And since I was doing that, I didn't bother with encrypted passwords in /etc/passwd (or /etc/shadow) either. So two things on the TODO list for the future (password input and encrypted password storage).
+
+But the good part about this step is that I am starting to write Go like Go (and not like C). First, I tried to work more on the coding style (especially after seeing https://talks.golang.org/2014/names.slide). Writing camelCase for me is painful.
+Also, i started using goroutines and channels and proved to be interesting. A simple usecase was doing the parsing of /etc/passwd contents and the validation of each entry against a query in two separate threads and using a channel to transport the data. This also helped reusing some code: parsing the file and pushing the data into a channel can be useful for both a function that needs to search for username and one that searches for uid, for example.
+And rather than using the C way of returning errors (0 and -ESOMETHING), I started using the error module which are very simple.
+
+Still getting started here.
