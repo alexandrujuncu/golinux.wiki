@@ -2,6 +2,8 @@
 
 ## Getting started 
 
+(reference commit: 9a67ea8ab96e5a851a3edc221c4c6ce7d566d596) 
+
 I wanted to start learning Go by doing some hands-on coding. But I needed a project to work on.
 First thought was to do something similar to an assignment I had in my Systems Programming class at University: writing a minishell. So I started writing code for 'gosh', a Go Shell.
 
@@ -60,6 +62,8 @@ Writing this while watching Star Trek - Enterprise on Netflix, so I shall call t
 
 ## Moving forward
 
+(reference commit: a7265263de7a2c5d126eaa0c33b959f9e7c72a4b) 
+
 Next step, implementing the state-of-the-art technology of multiprocessing (well, it was new at some point in the last 30 years). The point is to make init spawn new processes, like a shell for example.
 
 Time to separate init code from gosh, the Go shell. On a normal Linux/Unix system, init process (PID 1) forks login (or perhaps some terminal multiplexers first), which authenticates users and then start a shell. I'll be doing the login part later, for now, just start a new shell process as root.
@@ -79,6 +83,8 @@ Now I can start external commands/processes in the shell. But what happens when 
 
 
 ## Going multiuser
+
+(reference commit: 4b545759a05ac728d3e934214d3524cb418907d4) 
 
 So far everything has been done as root, and we know that most things on a system do NOT run as root. Therefore the next obvious step is to implement a login mechanism. I still don't have pseudo terminal support so only one user can login at a time, but I want to have several users that can login.
 Keeping with the idea that I want to have a few executables as possible on the system, the login functionality will be part of init.
