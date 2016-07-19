@@ -92,3 +92,16 @@ Also, i started using goroutines and channels and proved to be interesting. A si
 And rather than using the C way of returning errors (0 and -ESOMETHING), I started using the error module which are very simple.
 
 Still getting started here.
+
+# Week 1
+
+## Environment variables
+
+(reference commit: 01c7075145ac5f3e24c071a84cdb536e346cd128) 
+
+One of the most important things in a shell (and in the OS, in general) are environment variables. Basically a key-value pair of strings that can be passed from parent to child process. So that was the next thing I wanted to do.
+Login is the one that sets the first environment variables, which are based on the /etc/passwd file. Variables like HOME, USER, SHELL, are set by login and inherited by the user's shell.
+
+It wasn't hard to achieve, it just involved passing an extra argument to Cmd while running exec. And it's just string manipulation. Getting and setting in the process it's easy enough with just calling os.Getenv and os.Setenv.
+
+One of the commands that needs environment variables is cd.. sometimes. For example when you run ''cd' without any arguments, it should take you to the home directory. The only way of knowing the path is either parsing the /etc/passwd file or reading the environment variable. Another variable cd user is OLDPWD which is the previous directory. Also worth a mention is PWD which is the current directory. However this is also can be retrieved with os.Getwd().
