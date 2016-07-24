@@ -111,3 +111,21 @@ Login is the one that sets the first environment variables, which are based on t
 It wasn't hard to achieve, it just involved passing an extra argument to Cmd while running exec. And it's just string manipulation. Getting and setting in the process it's easy enough with just calling os.Getenv and os.Setenv.
 
 One of the commands that needs environment variables is cd.. sometimes. For example when you run ''cd' without any arguments, it should take you to the home directory. The only way of knowing the path is either parsing the /etc/passwd file or reading the environment variable. Another variable cd user is OLDPWD which is the previous directory. Also worth a mention is PWD which is the current directory. However this is also can be retrieved with os.Getwd().
+
+# Week 1
+
+## Mounting filesystems
+
+Haven't had much time this week to push things forward, but I did try to get some filesystem support.
+Before doing that, I realized that I was missing some things from the kernel. Most filesystems are implemented as kernel modules (which usually make sense, since there are a lot of them and not all are constantly used, therefore they don't need to be compiled into the kernel image). But since my root file system as of now is stripped to a minimum (kernel is supplied by the bootloader) modules weren't on the list.
+So I decided that rather dealing with module files, I compiled a Vanilla kernel (I pinked version 3.14 since I like that version number) with everything needed built in (filesystems, networking etc.). On the plus side, something changed regarding the console and I now have full control in Qemu-KVM so I don't need to redirect to serial line. Now I am running the system like this:
+	qemu-system-x86_64 -kernel linux/arch/x86_64/boot/bzImage -initrd initramfs.gz -hda disk -hdb disk2
+
+(disk1 containing a partition table with GPT and disk2 is a disk directly formatted as ext4).
+
+Next step, implement the simple command 'mkdir'.  This could have implied a longer path down umask road, but I'll keep it simple for now. After that, mount command accepting parameters. I had already used the syscall.Mount golibrary call in init, but now it's there so I can mount anything.
+
+Then I git a minor problem: I didn't really have the disk/partition to mount. At first I found it strange because I can see the actual (well..virtual) disks and partitions being detected in the kernel logs, but nothing in /dev. Then again, not that surprising since the basic devfs doesn't do much and usually devices are handled by things like udev. Which would have proved more complicated to implement.
+However, after a quick Google search, I found this page: http://unix.stackexchange.com/questions/52713/building-my-own-initrd-how-to-populate-dev-directory which gave me the simple answer: **devtmpfs**. After that, /dev was full of useful files like /dev/null, /dev/random, /dev/zero etc.
+
+And since I was in the neighborhood, I redid the code in init. Now mounting by default procfs, sysfs, devtmpfs.  I separated the code in smaller files and started doing things more Goish.
