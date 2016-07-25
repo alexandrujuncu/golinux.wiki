@@ -116,6 +116,11 @@ One of the commands that needs environment variables is cd.. sometimes. For exam
 
 ## Mounting filesystems
 
+Reference commits:
+b23ea321128b966d07f40ca5b60ebd44a17cf5e2 gosh: implement mount
+5d2eb936b5bb3a529c43f410c5e30200f7a16924 init: Revise kernel related mountpoints
+1129582141bb7754a41eee7c1c90b881904419de init: Split into separate files
+
 Haven't had much time this week to push things forward, but I did try to get some filesystem support.
 Before doing that, I realized that I was missing some things from the kernel. Most filesystems are implemented as kernel modules (which usually make sense, since there are a lot of them and not all are constantly used, therefore they don't need to be compiled into the kernel image). But since my root file system as of now is stripped to a minimum (kernel is supplied by the bootloader) modules weren't on the list.
 So I decided that rather dealing with module files, I compiled a Vanilla kernel (I pinked version 3.14 since I like that version number) with everything needed built in (filesystems, networking etc.). On the plus side, something changed regarding the console and I now have full control in Qemu-KVM so I don't need to redirect to serial line. Now I am running the system like this:
@@ -129,3 +134,28 @@ Then I git a minor problem: I didn't really have the disk/partition to mount. At
 However, after a quick Google search, I found this page: http://unix.stackexchange.com/questions/52713/building-my-own-initrd-how-to-populate-dev-directory which gave me the simple answer: **devtmpfs**. After that, /dev was full of useful files like /dev/null, /dev/random, /dev/zero etc.
 
 And since I was in the neighborhood, I redid the code in init. Now mounting by default procfs, sysfs, devtmpfs.  I separated the code in smaller files and started doing things more Goish.
+
+## Command types
+
+Reference commits:
+bb812b24f33fac723e2eacd2ef25a72422cf5f21 gosh: Standardise on command handling
+
+Before moving forward I needed to do another set of clean-up and refactoring.
+First I needed to clearly separate the types of commands that I wanted to have. This was something I kept in mind while writing the code before, but to speed things up I just had a switch statement which contained all implemented commands so far, plus a default for external commands.
+A shell usually has 3 types of commands:
+* internal commands, like cd, pwdm env (implemented) or time (not yet implemented). These are things that make sense within the current shell process and you won't really see them as separate binaries.
+* built-in commands. These are hybrids, things that are usually not part of the shell (like mkdir, mount) however that can be also implemented as part of the shell code. Think of how Busybox shell does it: (almost everything is contained in one binary).
+* external commands, the ones that call on external binaries for the code and need a fork and an exec to execute. These are the vast majority of commands on a system.
+
+From the start my goal was to concentrate on the built-in commands. Why? First because the way Go is designed, every binary is self contained. Meaning that every executable is a large file (about 2-3 MB). If GoLinux would have all features as separate executables, /bin will occupy most of the space.
+But I was also thinking that at some point I will take advantage of Go's ability to handle many things at once. Sill curios if this will make sense.
+
+So now what I did is split clearly the commands available in these categories inside the code. Because the switch that was choosing which command to run was not salable anymore, I started using dictionaries (maps). I have a map for internal commands and one for builtin commands.
+These are global variables and I know in Go it's frowned upon but I don't see how else I could do it in a nice way. I separated two files, internal_commands.go and builtin_commands.go as a point where I can link the maps to the functions implementing the functionality of the commands.
+
+I also needed a standard way of function header. So far the runs were voids taking the vector of arguments (array of strings) and returning nothing. It was clear I had to return something. The return code (int) is something Unix systems use in process relationship so at least an integer I would return.
+However the return codes aren't always good enough. First, there are not that standard and rarely provide more information except true/false success/fail of a command. Go's error type might come in handy, especially for internal and builtin commands.
+Therefore I decided that for now I would return both an int and an error.
+
+One more thing I would like to mention: the name of command functions. As a C/kernel person, I started out with using variable and function names with lowercase and underscore standard. But the Go coding style suggests camelCase so I started using that (and only that).
+But I decided to make an exception with the calls to run commands. I will name them "run_something". The reason is simple: commands are case sensitive so running "cd" and "Cd" would be different therefore I can't use runCd and a standard. "run_" + command name (arg[0]) keeping case sensitivity would be the consistent way of doing it.
